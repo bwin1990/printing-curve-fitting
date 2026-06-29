@@ -8,6 +8,7 @@ from arc_compensation.core import (
     fit_arc,
     movecirc_parameters,
 )
+from arc_compensation.app import translated_intervals
 
 
 def example_config(**changes):
@@ -31,6 +32,14 @@ def example_config(**changes):
 
 
 class FitTests(unittest.TestCase):
+    def test_measurement_intervals_translate_from_first_start(self):
+        intervals = translated_intervals(200.0)
+        self.assertEqual(
+            intervals,
+            ((200.0, 107.4), (162.0, 69.4), (124.0, 31.4),
+             (86.0, -6.6), (48.0, -44.6)),
+        )
+
     def test_example_radius_is_about_380000_mm(self):
         result = fit_arc(example_config())
         self.assertAlmostEqual(result.radius, 380000.0, delta=20.0)

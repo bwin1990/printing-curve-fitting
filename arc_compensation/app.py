@@ -18,6 +18,20 @@ DEFAULT_ROWS = [
     ("Head 5", -14.60, -107.20, -0.00020, 1.0),
 ]
 
+DEFAULT_FIRST_START = DEFAULT_ROWS[0][1]
+DEFAULT_INTERVAL_OFFSETS = tuple(
+    (start - DEFAULT_FIRST_START, end - DEFAULT_FIRST_START)
+    for _, start, end, _, _ in DEFAULT_ROWS
+)
+
+
+def translated_intervals(first_start: float) -> tuple[tuple[float, float], ...]:
+    """Translate all measurement intervals from the first interval's start."""
+    return tuple(
+        (round(first_start + start_offset, 2), round(first_start + end_offset, 2))
+        for start_offset, end_offset in DEFAULT_INTERVAL_OFFSETS
+    )
+
 
 class ArcCompensationApp(tk.Tk):
     def __init__(self) -> None:
@@ -51,6 +65,20 @@ class ArcCompensationApp(tk.Tk):
                 tk.StringVar(value=f"{end:.2f}"), tk.StringVar(value=f"{slope:.6f}"),
                 tk.StringVar(value=f"{weight:g}"),
             ))
+        self.rows[0][1].trace_add("write", self._update_intervals)
+
+    def _update_intervals(self, *_args) -> None:
+        """Keep all five intervals translated from the first start position."""
+        try:
+            first_start = float(self.rows[0][1].get().strip())
+        except ValueError:
+            return
+        if not math.isfinite(first_start):
+            return
+        for row, (start, end) in zip(self.rows, translated_intervals(first_start)):
+            if row is not self.rows[0]:
+                row[1].set(f"{start:.2f}")
+            row[2].set(f"{end:.2f}")
 
     def _build_ui(self) -> None:
         style = ttk.Style(self)
@@ -94,9 +122,12 @@ class ArcCompensationApp(tk.Tk):
         for row_index, variables in enumerate(self.rows, 1):
             for col, variable in enumerate(variables):
                 width = 9 if col else 7
-                ttk.Entry(samples, textvariable=variable, width=width).grid(
+                state = "readonly" if col == 2 or (col == 1 and row_index > 1) else "normal"
+                ttk.Entry(samples, textvariable=variable, width=width, state=state).grid(
                     row=row_index, column=col, padx=2, pady=2
                 )
+        ttk.Label(samples, text="只需输入第一段起点，其余区间按现有间距自动平移。",
+                  foreground="#555").grid(row=6, column=0, columnspan=5, sticky="w", padx=3, pady=(4, 0))
 
         options = ttk.LabelFrame(parent, text="拟合设置", style="Section.TLabelframe", padding=7)
         options.pack(fill="x", pady=(0, 7))
@@ -380,6 +411,7 @@ class ArcCompensationApp(tk.Tk):
                 keys = ("name", "x_start", "x_end", "input_slope", "weight")
                 for variable, key in zip(variables, keys):
                     variable.set(data[key])
+            self._update_intervals()
             self.status.set(f"已导入：{path}")
             self.calculate()
         except (OSError, KeyError, ArcFitError) as exc:
