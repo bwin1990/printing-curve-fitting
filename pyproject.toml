@@ -1,0 +1,12 @@
+[project]
+name = "printing-curve-fitting"
+version = "1.0.0"
+description = "喷墨打印平台圆弧补偿轨迹计算工具"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+arc-compensation = "arc_compensation.app:main"
+
+[tool.setuptools.packages.find]
+include = ["arc_compensation*"]
